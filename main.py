@@ -10,7 +10,9 @@ frame_size_y = 500
 FPS = 60            #Game speed (60 frames per second)  
 ship_width = 55     #Spaceship width (55 pixels wide)  
 ship_height = 40    #Spaceship height (40 pixels tall)  
-max_num_of_bullet = 5  #Max bullets allowed on screen at once  
+max_num_of_bullet = 5  #Max bullets allowed on screen at once  -
+bullet_velocity = 7
+velocity = 5
 
 
 window_screen = pygame.display.set_mode((frame_size_x, frame_size_y))
@@ -21,6 +23,8 @@ white = (255, 255, 255)  # RGB Code for White
 black = (0, 0, 0)  # RGB Code for Black
 green = (110, 194, 54)  # RGB Code for Green Bullet
 blue = (23, 54, 235)  # RGB Code for Blue Bullet
+
+border = pygame.Rect((frame_size_x // 2) - 5, 0, 10, frame_size_y)  # Create Window Divide
 
 background = pygame.transform.scale(pygame.image.load('gallery/sprites/background.png'),(frame_size_x, frame_size_y)).convert()
 space_shooter_logo = pygame.image.load('gallery/sprites/space_shooter.png').convert_alpha()
@@ -33,6 +37,57 @@ green_ship = pygame.transform.scale(green_ship_img, (ship_width, ship_height)).c
 blue_ship = pygame.transform.scale(blue_ship_img, (ship_width, ship_height)).convert_alpha()
 
 bullet_fire_sound = pygame.mixer.Sound('gallery/audio/sfx_fire.ogg')
+
+def handle_bullets(green_bullets, blue_bullets, green, blue):
+    for bullet in green_bullets:
+        bullet.x += bullet_velocity
+        if blue.colliderect(bullet):
+            green_bullets.remove(bullet)
+        elif bullet.x > frame_size_x:
+            green_bullets.remove(bullet)
+    
+    for bullet in blue_bullets:
+        bullet.x -= bullet_velocity
+        if green.colliderect(bullet):
+            blue_bullets.remove(bullet)
+        elif bullet.x < 0:
+            blue_bullets.remove(bullet)
+def blue_movement_handler(keys_pressed, blue):
+    if keys_pressed[pygame.K_LEFT] and blue.x - velocity > border.x + border.width - 5:  #Left
+        blue.x -= velocity
+    if keys_pressed[pygame.K_RIGHT] and blue.x - velocity + blue.width < frame_size_x - 5:  #Right
+        blue.x += velocity
+    if keys_pressed[pygame.K_UP] and blue.y - velocity > 0:  #Up
+        blue.y -= velocity
+    if keys_pressed[pygame.K_DOWN] and blue.y - velocity + blue.height < frame_size_y - 5:  #Down
+        blue.y += velocity
+
+def green_movement_handler(keys_pressed, green):
+    if keys_pressed[pygame.K_w] and green.y - velocity > 0:  #UP
+        green.y -= velocity
+    if keys_pressed[pygame.K_a] and green.x - velocity > -5:  #LEFT
+        green.x -= velocity
+    if keys_pressed[pygame.K_s] and green.y - velocity + green.height < frame_size_y - 5:  #DOWN
+        green.y += velocity   
+    if keys_pressed[pygame.K_d] and green.x - velocity + green.width < border.x - 5:  #RIGHT
+        green.x += velocity
+
+def draw_window(green_rect, blue_rect, green_bullets, blue_bullets):
+    window_screen.blit(background, (0, 0)) #blit the background
+
+    pygame.draw.rect(window_screen, black, border)  #draw border
+
+    window_screen.blit(green_ship, (green_rect.x, green_rect.y))
+    window_screen.blit(blue_ship, (blue_rect.x, blue_rect.y))
+
+
+    for bullet in green_bullets:
+        pygame.draw.rect(window_screen, green, bullet)  #green bullets
+    for bullet in blue_bullets:
+        pygame.draw.rect(window_screen, blue, bullet)  #blue bullets 
+
+    pygame.display.update()  # Update Screen
+
 
 def main():
     clock = pygame.time.Clock()
@@ -50,18 +105,26 @@ def main():
                 pygame.quit()
                 sys.exit()
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_LCTRL and len(green_bullets)< max_num_of_bullet:
+                #pygame.K_LMETA : for mac command key
+                #pygame.K_LCTRL : for windows control key
+                if event.key == pygame.K_LMETA and len(green_bullets)< max_num_of_bullet:
+                    bullet = pygame.Rect(green_rect.x + green_rect.width, green_rect.y + green_rect.height // 2, 10, 5)
+                    green_bullets.append(bullet)  
                     bullet_fire_sound.play()
-                if event.key == pygame.K_RCTRL and len(blue_bullets)< max_num_of_bullet:
+                if event.key == pygame.K_RMETA and len(blue_bullets)< max_num_of_bullet:
+                    bullet = pygame.Rect(blue_rect.x, blue_rect.y + blue_rect.height // 2,  10, 5)
+                    blue_bullets.append(bullet)  
                     bullet_fire_sound.play()
 
+        keys_pressed = pygame.key.get_pressed()
+        # print(keys_pressed[pygame.K_LEFT], keys_pressed[pygame.K_RIGHT])
+        # print(green_bullets, blue_bullets)
+        green_movement_handler(keys_pressed, green_rect)
+        blue_movement_handler(keys_pressed, blue_rect)
+        handle_bullets(green_bullets, blue_bullets, green_rect, blue_rect)
 
-        window_screen.blit(background, (0, 0)) #blit the background
-
-        window_screen.blit(green_ship, (green_rect.x, green_rect.y))
-        window_screen.blit(blue_ship, (blue_rect.x, blue_rect.y))
+        draw_window(green_rect, blue_rect, green_bullets, blue_bullets)
         
-        pygame.display.update()  # Update Screen
 
 def welcome_screen():
     while True:
